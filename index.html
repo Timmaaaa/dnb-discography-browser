@@ -1,0 +1,2615 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Drum &amp; Bass Discography Browser</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      --bg-color: #000000;
+      --primary: #00ff00;
+      --primary-soft: rgba(0, 255, 0, 0.4);
+      --primary-soft2: rgba(0, 255, 0, 0.15);
+      --text-color: #e0ffe0;
+      --danger: #ff5555;
+      --header-height: 64px;
+      --tabbar-height: 40px;
+      --transition-fast: 0.2s ease-out;
+      --transition-med: 0.35s ease-out;
+      --border-subtle: 1px solid rgba(0, 255, 0, 0.25);
+      --shadow-glow: 0 0 10px #00ff00;
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 10px;
+      --font-mono: "Fira Code", "Consolas", "SF Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0, 255, 0, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 0, 0.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: -1;
+      animation: gridScroll 40s linear infinite;
+    }
+
+    @keyframes gridScroll {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(0, -40px, 0); }
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    header.app-header {
+      height: var(--header-height);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: var(--border-subtle);
+      background: radial-gradient(circle at top, rgba(0,255,0,0.12), transparent 60%);
+      box-shadow: 0 0 18px rgba(0,255,0,0.2);
+      z-index: 10;
+    }
+
+    .app-title {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .app-title-main {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+
+    .app-title-sub {
+      font-size: 0.75rem;
+      opacity: 0.75;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button.matrix-btn {
+      position: relative;
+      padding: 6px 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(0,255,0,0.6);
+      background: radial-gradient(circle at top, rgba(0,255,0,0.2), rgba(0,255,0,0.05));
+      color: var(--primary);
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast), border-color var(--transition-fast);
+    }
+
+    button.matrix-btn span.dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(0,255,0,0.5);
+      box-shadow: 0 0 8px rgba(0,255,0,0.9);
+    }
+
+    button.matrix-btn:hover {
+      box-shadow: var(--shadow-glow);
+      background: radial-gradient(circle at top, rgba(0,255,0,0.3), rgba(0,255,0,0.09));
+      transform: translateY(-1px);
+    }
+
+    button.matrix-btn:active {
+      transform: translateY(0) scale(0.98);
+      box-shadow: 0 0 3px rgba(0,255,0,0.7);
+    }
+
+    .matrix-btn.secondary {
+      border-color: rgba(0,255,0,0.35);
+      background: rgba(0,0,0,0.7);
+      color: rgba(0,255,0,0.75);
+    }
+
+    .matrix-btn.danger {
+      border-color: var(--danger);
+      color: var(--danger);
+      box-shadow: 0 0 8px rgba(255,85,85,0.4);
+    }
+
+    .tab-bar {
+      display: flex;
+      align-items: stretch;
+      min-height: var(--tabbar-height);
+      border-bottom: var(--border-subtle);
+      background: linear-gradient(to right, rgba(0,255,0,0.09), transparent);
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0,255,0,0.4) rgba(0,0,0,0.3);
+    }
+
+    .tab-bar::-webkit-scrollbar {
+      height: 4px;
+    }
+
+    .tab-bar::-webkit-scrollbar-thumb {
+      background: rgba(0,255,0,0.45);
+    }
+
+    .tab-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      border-right: 1px solid rgba(0,255,0,0.25);
+      background: rgba(0,0,0,0.9);
+      color: rgba(0,255,0,0.65);
+      transition: background var(--transition-fast), color var(--transition-fast);
+      flex-shrink: 0;
+    }
+
+    .tab-item.active {
+      background: rgba(0,255,0,0.12);
+      color: var(--primary);
+      box-shadow: inset 0 -2px 0 var(--primary);
+    }
+
+    .tab-item .close-tab {
+      font-size: 0.9em;
+      opacity: 0.7;
+      margin-left: 2px;
+    }
+
+    .tab-item .close-tab:hover {
+      opacity: 1;
+    }
+
+    .app-body {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+
+    aside.filter-drawer {
+      width: 280px;
+      border-right: var(--border-subtle);
+      padding: 10px 10px 18px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: linear-gradient(to bottom, rgba(0,255,0,0.12), rgba(0,0,0,0.95));
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(0,255,0,0.4) rgba(0,0,0,0.3);
+    }
+
+    .filter-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .filter-title {
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      color: var(--primary);
+    }
+
+    .filter-section {
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(0,255,0,0.35);
+      background: rgba(0,0,0,0.8);
+      padding: 6px 8px 8px 8px;
+    }
+
+    .filter-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .filter-section-header h3 {
+      font-size: 0.75rem;
+      margin: 0;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: rgba(0,255,0,0.85);
+    }
+
+    .filter-section-header span.chevron {
+      font-size: 0.8rem;
+      opacity: 0.8;
+      transform-origin: center;
+      transition: transform var(--transition-med);
+    }
+
+    .filter-section.collapsed .filter-section-header span.chevron {
+      transform: rotate(-90deg);
+    }
+
+    .filter-section-body {
+      margin-top: 6px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+      max-height: 800px;
+      overflow: hidden;
+      transition: max-height var(--transition-med);
+    }
+
+    .filter-section.collapsed .filter-section-body {
+      max-height: 0;
+    }
+
+    .filter-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .filter-field label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      opacity: 0.8;
+    }
+
+    .filter-field input[type="text"],
+    .filter-field select,
+    .filter-field input[type="number"] {
+      background: rgba(0,0,0,0.6);
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(0,255,0,0.4);
+      padding: 4px 6px;
+      font-size: 0.75rem;
+      color: var(--text-color);
+      font-family: var(--font-mono);
+    }
+
+    .filter-range-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-range-row input[type="range"] {
+      flex: 1;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      background: rgba(0,255,0,0.25);
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: var(--shadow-glow);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: var(--shadow-glow);
+      cursor: pointer;
+      border: none;
+    }
+
+    .filter-range-value {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      min-width: 40px;
+      text-align: right;
+    }
+
+    main.main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 10px 12px 10px;
+      overflow: hidden;
+    }
+
+    .top-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .top-strip-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .top-strip-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sample-hint {
+      font-size: 0.7rem;
+      color: rgba(0,255,0,0.8);
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .ai-column-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      font-size: 0.7rem;
+    }
+
+    .ai-column-toggle-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .ai-column-toggle-item input {
+      accent-color: var(--primary);
+    }
+
+    .table-wrapper {
+      flex: 1;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(0,255,0,0.32);
+      background: rgba(0,0,0,0.9);
+      overflow: auto;
+      position: relative;
+      box-shadow: 0 0 20px rgba(0,255,0,0.18);
+    }
+
+    .table-wrapper.mobile-mode {
+      overflow-x: auto;
+      overflow-y: auto;
+    }
+
+    table.album-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      min-width: 1100px;
+    }
+
+    thead.album-thead {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: linear-gradient(to bottom, rgba(0,255,0,0.25), rgba(0,0,0,0.96));
+    }
+
+    thead.album-thead th {
+      padding: 6px 6px;
+      border-bottom: 1px solid rgba(0,255,0,0.35);
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+      white-space: nowrap;
+    }
+
+    thead.album-thead th span.sort-indicator {
+      margin-left: 4px;
+      font-size: 0.7rem;
+      opacity: 0.7;
+    }
+
+    tbody.album-tbody tr {
+      border-bottom: 1px solid rgba(0,255,0,0.15);
+      transition: background var(--transition-fast);
+    }
+
+    tbody.album-tbody tr:nth-child(even) {
+      background: rgba(0,255,0,0.03);
+    }
+
+    tbody.album-tbody tr:hover {
+      background: rgba(0,255,0,0.14);
+    }
+
+    tbody.album-tbody td {
+      padding: 4px 6px;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .cell-title {
+      font-weight: 500;
+      color: var(--primary);
+    }
+
+    .cell-artist {
+      opacity: 0.9;
+    }
+
+    .cell-rating {
+      font-family: var(--font-mono);
+      text-align: center;
+    }
+
+    .cell-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+
+    .action-menu-btn,
+    .favorite-btn {
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(0,255,0,0.45);
+      background: rgba(0,0,0,0.85);
+      color: var(--primary);
+      width: 26px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .favorite-btn {
+      width: auto;
+      padding: 0 6px;
+      gap: 4px;
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+    }
+
+    .action-menu-btn:hover,
+    .favorite-btn:hover {
+      box-shadow: var(--shadow-glow);
+      background: rgba(0,255,0,0.12);
+      transform: translateY(-1px);
+    }
+
+    .action-menu {
+      position: absolute;
+      background: rgba(0,0,0,0.98);
+      border: 1px solid rgba(0,255,0,0.6);
+      border-radius: var(--radius-md);
+      box-shadow: 0 0 18px rgba(0,255,0,0.6);
+      padding: 4px 0;
+      z-index: 25;
+      min-width: 220px;
+    }
+
+    .action-menu-item,
+    .action-menu-subitem {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .action-menu-item:hover,
+    .action-menu-subitem:hover {
+      background: rgba(0,255,0,0.18);
+    }
+
+    .action-menu-divider {
+      height: 1px;
+      margin: 4px 0;
+      background: rgba(0,255,0,0.3);
+    }
+
+    .action-menu-submenu {
+      position: relative;
+    }
+
+    .action-menu-submenu-items {
+      position: absolute;
+      right: -1px;
+      top: 0;
+      transform: translateX(100%);
+      background: rgba(0,0,0,0.98);
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(0,255,0,0.6);
+      box-shadow: 0 0 18px rgba(0,255,0,0.6);
+      padding: 4px 0;
+      min-width: 200px;
+      display: none;
+    }
+
+    .action-menu-submenu:hover .action-menu-submenu-items {
+      display: block;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+    }
+
+    .modal {
+      width: min(100% - 32px, 980px);
+      max-height: 90vh;
+      background: radial-gradient(circle at top, rgba(0,255,0,0.18), rgba(0,0,0,0.98));
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(0,255,0,0.7);
+      box-shadow: 0 0 26px rgba(0,255,0,0.8);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(0,255,0,0.4);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      font-family: var(--font-mono);
+      color: var(--primary);
+    }
+
+    .modal-body {
+      padding: 8px 10px 10px 10px;
+      overflow: auto;
+      flex: 1;
+    }
+
+    .modal-footer {
+      padding: 8px 10px 10px 10px;
+      border-top: 1px solid rgba(0,255,0,0.4);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .spotify-result-list {
+      display: grid;
+      grid-template-columns: minmax(0,1fr);
+      gap: 6px;
+    }
+
+    .spotify-result-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(0,255,0,0.4);
+      background: rgba(0,0,0,0.9);
+    }
+
+    .spotify-result-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .spotify-result-title {
+      font-size: 0.8rem;
+      color: var(--primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spotify-result-sub {
+      font-size: 0.7rem;
+      opacity: 0.85;
+    }
+
+    .spotify-result-meta {
+      font-size: 0.7rem;
+      opacity: 0.8;
+      font-family: var(--font-mono);
+    }
+
+    .spotify-result-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      align-items: flex-end;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid rgba(0,255,0,0.55);
+      font-size: 0.65rem;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .badge.low {
+      border-color: rgba(0,255,0,0.3);
+      opacity: 0.8;
+    }
+
+    .badge.high {
+      border-color: rgba(0,255,0,0.9);
+      box-shadow: 0 0 10px rgba(0,255,0,0.9);
+    }
+
+    .toast-container {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 60;
+    }
+
+    .toast {
+      min-width: 200px;
+      max-width: 320px;
+      padding: 6px 8px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(0,255,0,0.6);
+      background: rgba(0,0,0,0.95);
+      box-shadow: 0 0 18px rgba(0,255,0,0.7);
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      animation: toastIn 0.2s ease-out;
+    }
+
+    .toast-danger {
+      border-color: var(--danger);
+      box-shadow: 0 0 18px rgba(255,85,85,0.7);
+      color: #ffdede;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .history-panel {
+      position: fixed;
+      right: 0;
+      top: var(--header-height);
+      bottom: 0;
+      width: min(360px, 100%);
+      background: rgba(0,0,0,0.98);
+      border-left: 1px solid rgba(0,255,0,0.6);
+      box-shadow: -4px 0 14px rgba(0,255,0,0.5);
+      transform: translateX(100%);
+      transition: transform var(--transition-med);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .history-panel.open {
+      transform: translateX(0);
+    }
+
+    .history-header {
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(0,255,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-family: var(--font-mono);
+    }
+
+    .history-list {
+      flex: 1;
+      overflow: auto;
+      padding: 6px 8px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.72rem;
+    }
+
+    .history-item {
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(0,255,0,0.4);
+      padding: 4px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+      background: rgba(0,0,0,0.9);
+    }
+
+    .history-item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .history-item-main {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      opacity: 0.85;
+    }
+
+    .history-pin {
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .discography-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .discography-list {
+      flex: 1;
+      overflow: auto;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(0,255,0,0.4);
+      background: rgba(0,0,0,0.92);
+    }
+
+    .discography-row {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 0.5fr 0.6fr 0.6fr;
+      gap: 4px;
+      padding: 4px 6px;
+      border-bottom: 1px solid rgba(0,255,0,0.16);
+      font-size: 0.76rem;
+    }
+
+    .discography-row.header {
+      position: sticky;
+      top: 0;
+      background: linear-gradient(to bottom, rgba(0,255,0,0.2), rgba(0,0,0,0.95));
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-family: var(--font-mono);
+    }
+
+    .discography-row:nth-child(even):not(.header) {
+      background: rgba(0,255,0,0.04);
+    }
+
+    .view-toggle-label {
+      font-size: 0.7rem;
+      opacity: 0.8;
+    }
+
+    .view-toggle-select {
+      background: rgba(0,0,0,0.6);
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(0,255,0,0.4);
+      padding: 3px 6px;
+      font-size: 0.72rem;
+      color: var(--text-color);
+      font-family: var(--font-mono);
+    }
+
+    .mobile-only {
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      aside.filter-drawer {
+        display: none;
+      }
+
+      .mobile-only {
+        display: inline-flex;
+      }
+
+      .table-wrapper {
+        border-radius: 0;
+      }
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="app-header">
+      <div class="app-title">
+        <div class="app-title-main">D&amp;B DISCOGRAPHY BROWSER</div>
+        <div class="app-title-sub">Matrix Dark – Spotify / Discogs / YouTube</div>
+      </div>
+      <div class="header-actions">
+        <button id="historyToggleBtn" class="matrix-btn secondary" title="Such-Historie öffnen">
+          <span class="dot"></span>
+          <span>History</span>
+        </button>
+        <button id="viewToggleBtn" class="matrix-btn secondary" title="Ansichtsmodus umschalten (Desktop/Mobile)">
+          <span class="dot"></span>
+          <span>View: Auto</span>
+        </button>
+        <button id="spotifySearchBtn" class="matrix-btn" title="Spotify DnB-Suche mit aktiven Filtern">
+          <span class="dot"></span>
+          <span>Spotify DnB</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="tabBar" class="tab-bar"></div>
+
+    <div class="app-body">
+      <aside id="filterDrawer" class="filter-drawer">
+        <div class="filter-header-row">
+          <div class="filter-title">Filter</div>
+          <button id="resetFiltersBtn" class="matrix-btn secondary" style="padding-inline:6px; font-size:0.68rem;">
+            <span class="dot"></span>
+            <span>Reset</span>
+          </button>
+        </div>
+
+        <section id="filterCore" class="filter-section">
+          <div class="filter-section-header">
+            <h3>Standard</h3>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="filter-section-body">
+            <div class="filter-field">
+              <label for="filterArtist">Künstler</label>
+              <input id="filterArtist" type="text" placeholder="z.B. Calibre" />
+            </div>
+            <div class="filter-field">
+              <label for="filterTitle">Titel</label>
+              <input id="filterTitle" type="text" placeholder="Album / Single / Track" />
+            </div>
+            <div class="filter-field">
+              <label>Jahr (Min/Max)</label>
+              <div class="filter-range-row">
+                <input id="filterYearMin" type="number" min="1990" max="2026" value="1990" />
+                <span style="opacity:0.6;">-</span>
+                <input id="filterYearMax" type="number" min="1990" max="2026" value="2026" />
+              </div>
+            </div>
+            <div class="filter-field">
+              <label for="filterGenre">Subgenre</label>
+              <select id="filterGenre">
+                <option value="">Alle DnB-Stile</option>
+                <option>Drum &amp; Bass Classic</option>
+                <option>Liquid Drum &amp; Bass</option>
+                <option>Neurofunk / Technical DnB</option>
+                <option>Deep Drum &amp; Bass</option>
+                <option>Jungle</option>
+                <option>Techstep</option>
+                <option>Darkstep</option>
+                <option>Rollers</option>
+                <option>Minimal / Atmospheric DnB</option>
+                <option>Halftime</option>
+                <option>Crossbreed</option>
+                <option>Drumfunk</option>
+                <option>Sambass / Brazilian DnB</option>
+                <option>Jazz-Step / Jazz DnB</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="filterLabel">Label</label>
+              <input id="filterLabel" type="text" placeholder="Label" />
+            </div>
+            <div class="filter-field">
+              <label for="filterFormat">Format</label>
+              <select id="filterFormat">
+                <option value="">Beliebig</option>
+                <option>Album</option>
+                <option>EP</option>
+                <option>Single</option>
+                <option>Compilation</option>
+                <option>Track</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label>Rating</label>
+              <div class="filter-range-row">
+                <input id="filterRating" type="range" min="0" max="10" step="1" value="0" />
+                <span id="filterRatingVal" class="filter-range-value">0+</span>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label>Länge (Minuten)</label>
+              <div class="filter-range-row">
+                <input id="filterLength" type="range" min="0" max="30" step="1" value="0" />
+                <span id="filterLengthVal" class="filter-range-value">0+</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="filterAi" class="filter-section collapsed">
+          <div class="filter-section-header">
+            <h3>AI-Erweiterte Filter</h3>
+            <span class="chevron">▼</span>
+          </div>
+          <div class="filter-section-body">
+            <div class="filter-field">
+              <label>Energy</label>
+              <div class="filter-range-row">
+                <input id="filterEnergy" type="range" min="0" max="100" step="1" value="0" />
+                <span id="filterEnergyVal" class="filter-range-value">0+</span>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label>Tempo (BPM)</label>
+              <div class="filter-range-row">
+                <input id="filterTempo" type="range" min="160" max="190" step="1" value="160" />
+                <span id="filterTempoVal" class="filter-range-value">160+</span>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label>Tanzbarkeit</label>
+              <div class="filter-range-row">
+                <input id="filterDanceability" type="range" min="0" max="100" step="1" value="0" />
+                <span id="filterDanceabilityVal" class="filter-range-value">0+</span>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label>Valenz</label>
+              <div class="filter-range-row">
+                <input id="filterValence" type="range" min="0" max="100" step="1" value="0" />
+                <span id="filterValenceVal" class="filter-range-value">0+</span>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label>Akustikkeit</label>
+              <div class="filter-range-row">
+                <input id="filterAcousticness" type="range" min="0" max="100" step="1" value="0" />
+                <span id="filterAcousticnessVal" class="filter-range-value">0+</span>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label>Instrumentalität</label>
+              <div class="filter-range-row">
+                <input id="filterInstrumentalness" type="range" min="0" max="100" step="1" value="0" />
+                <span id="filterInstrumentalnessVal" class="filter-range-value">0+</span>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label>Komplexität</label>
+              <div class="filter-range-row">
+                <input id="filterComplexity" type="range" min="0" max="100" step="1" value="0" />
+                <span id="filterComplexityVal" class="filter-range-value">0+</span>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label>Innovation</label>
+              <div class="filter-range-row">
+                <input id="filterInnovation" type="range" min="0" max="100" step="1" value="0" />
+                <span id="filterInnovationVal" class="filter-range-value">0+</span>
+              </div>
+            </div>
+            <div class="filter-field">
+              <label for="filterVocals">Vocals</label>
+              <select id="filterVocals">
+                <option value="">Beliebig</option>
+                <option value="none">No Vocals</option>
+                <option value="minimal">Minimal Vocals</option>
+                <option value="featured">Featured Vocals</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="filterEra">Produktions-Ära</label>
+              <select id="filterEra">
+                <option value="">Alle</option>
+                <option value="classic">90s/00s Classic</option>
+                <option value="modern">Modern 2010+</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="filterAtmosphere">Atmosphäre</label>
+              <select id="filterAtmosphere">
+                <option value="">Alle</option>
+                <option value="dark">Dark / Tech</option>
+                <option value="liquid">Liquid / Deep</option>
+                <option value="jungle">Jungle / Rough</option>
+                <option value="minimal">Minimal / Atmospheric</option>
+              </select>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <main id="mainArea" class="main-area">
+        <div class="top-strip">
+          <div class="top-strip-left">
+            <div id="sampleHint" class="sample-hint hidden">Sample-Daten geladen – bitte Spotify-Suche starten</div>
+            <div class="view-toggle-label mobile-only">Filter sind im Desktop-Modus sichtbar.</div>
+          </div>
+          <div class="top-strip-right">
+            <div class="ai-column-toggles" id="aiColumnToggles"></div>
+            <button id="exportCsvBtn" class="matrix-btn secondary" title="Tabelle als CSV exportieren">
+              <span class="dot"></span>
+              <span>CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="mainContent" class="table-wrapper">
+          <table id="albumTable" class="album-table">
+            <thead class="album-thead"></thead>
+            <tbody class="album-tbody"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+
+    <div id="spotifyModalRoot" class="hidden"></div>
+    <div id="detailsModalRoot" class="hidden"></div>
+    <div id="historyPanel" class="history-panel">
+      <div class="history-header">
+        <span>Such-Historie (letzte 30)</span>
+        <button id="historyCloseBtn" class="matrix-btn secondary" style="padding-inline:6px; font-size:0.68rem;">
+          ✕
+        </button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </div>
+    <div id="toastContainer" class="toast-container"></div>
+  </div>
+
+  <script>
+    (function() {
+      "use strict";
+
+      const SPOTIFY_CLIENT_ID = "6ea97d2126ed4922a10aaf8431b9e8a2";
+      const SPOTIFY_CLIENT_SECRET = "720b204a9c60494494d55837ccc941b4";
+      const DISCOGS_TOKEN = "mlohJgbUlmABQnRszxjEusXAruIAZhAasZFpciBM";
+      const YT_API_KEY = "AIzaSyBN63XW7zMg-SMqYycsiA6gNzEKErEU9DI";
+
+      const DB_NAME = "dnbDiscographyDB";
+      const DB_VERSION = 1;
+      const AI_TTL_DAYS = 30;
+      const HISTORY_KEY = "dnbSearchHistory";
+      const HISTORY_LIMIT = 30;
+      const HISTORY_TTL_DAYS = 30;
+
+      const appState = {
+        db: null,
+        albums: [],
+        aiFeaturesCache: {},
+        artistCache: {},
+        externalLinksCache: {},
+        activeTabId: "main",
+        tabs: [
+          { id: "main", type: "main", label: "Main", payload: null }
+        ],
+        sortField: "title",
+        sortDir: "asc",
+        visibleColumns: {},
+        viewMode: "auto",
+        spotifyToken: null,
+        spotifyTokenExpiry: 0,
+        searchHistory: [],
+        actionMenu: null
+      };
+
+      const baseColumns = [
+        { id: "title", label: "Titel", required: true },
+        { id: "artist", label: "Künstler", required: true },
+        { id: "year", label: "Jahr", required: true },
+        { id: "genre", label: "Genre", required: true },
+        { id: "label", label: "Label", required: true },
+        { id: "format", label: "Format", required: true },
+        { id: "rating", label: "Rating", required: true },
+        { id: "length", label: "Länge", required: true },
+        { id: "vocals", label: "Vocals", ai: true, priority: 1 },
+        { id: "energy", label: "Energy", ai: true, priority: 1 },
+        { id: "danceability", label: "Tanzbarkeit", ai: true, priority: 1 },
+        { id: "syntheticness", label: "Syntheticness", ai: true, priority: 1 },
+        { id: "tempo", label: "Tempo/BPM", ai: true, priority: 1 },
+        { id: "valence", label: "Valenz", ai: true },
+        { id: "acousticness", label: "Akustikkeit", ai: true },
+        { id: "instrumentalness", label: "Instrumentalität", ai: true },
+        { id: "complexity", label: "Komplexität", ai: true },
+        { id: "atmosphere", label: "Atmosphäre", ai: true },
+        { id: "innovation", label: "Innovation", ai: true },
+        { id: "era", label: "Produktions-Ära", ai: true },
+        { id: "actions", label: "Aktionen", required: true }
+      ];
+
+      const sampleAlbums = [
+        {
+          id: "sample1",
+          title: "Logical Progression",
+          artist: "LTJ Bukem",
+          year: 1996,
+          genre: "Drum & Bass Classic",
+          label: "Good Looking Records",
+          format: "Compilation",
+          rating: 9,
+          lengthMinutes: 140,
+          spotifyUrl: "https://open.spotify.com/album/1samplelogical",
+          discogsUrl: "https://www.discogs.com/artist/2673-LTJ-Bukem"
+        },
+        {
+          id: "sample2",
+          title: "New Forms",
+          artist: "Roni Size / Reprazent",
+          year: 1997,
+          genre: "Drum & Bass Classic",
+          label: "Talkin' Loud",
+          format: "Album",
+          rating: 9,
+          lengthMinutes: 120,
+          spotifyUrl: "https://open.spotify.com/album/2samplenewforms",
+          discogsUrl: "https://www.discogs.com/release/5367-Roni-Size-Reprazent-New-Forms"
+        },
+        {
+          id: "sample3",
+          title: "Second Sun",
+          artist: "Calibre",
+          year: 2005,
+          genre: "Liquid Drum & Bass",
+          label: "Signature",
+          format: "Album",
+          rating: 10,
+          lengthMinutes: 78,
+          spotifyUrl: "https://open.spotify.com/album/3samplesecondsun",
+          discogsUrl: "https://www.discogs.com/release/455070-Calibre-Second-Sun"
+        },
+        {
+          id: "sample4",
+          title: "Outer Edges",
+          artist: "Noisia",
+          year: 2016,
+          genre: "Neurofunk / Technical DnB",
+          label: "Vision",
+          format: "Album",
+          rating: 9,
+          lengthMinutes: 74,
+          spotifyUrl: "https://open.spotify.com/album/4sampleouteredges",
+          discogsUrl: "https://www.discogs.com/release/8978746-Noisia-Outer-Edges"
+        }
+      ];
+
+      function openIndexedDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains("albums")) {
+              db.createObjectStore("albums", { keyPath: "id" });
+            }
+            if (!db.objectStoreNames.contains("aiFeatures")) {
+              db.createObjectStore("aiFeatures", { keyPath: "albumId" });
+            }
+            if (!db.objectStoreNames.contains("artistCache")) {
+              db.createObjectStore("artistCache", { keyPath: "artistKey" });
+            }
+            if (!db.objectStoreNames.contains("externalLinks")) {
+              db.createObjectStore("externalLinks", { keyPath: "albumId" });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbGetAll(storeName) {
+        return new Promise((resolve, reject) => {
+          const tx = appState.db.transaction(storeName, "readonly");
+          const store = tx.objectStore(storeName);
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbPut(storeName, value) {
+        return new Promise((resolve, reject) => {
+          const tx = appState.db.transaction(storeName, "readwrite");
+          const store = tx.objectStore(storeName);
+          const req = store.put(value);
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbBulkPut(storeName, values) {
+        return new Promise((resolve, reject) => {
+          const tx = appState.db.transaction(storeName, "readwrite");
+          const store = tx.objectStore(storeName);
+          for (const v of values) {
+            store.put(v);
+          }
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      function dbGet(storeName, key) {
+        return new Promise((resolve, reject) => {
+          const tx = appState.db.transaction(storeName, "readonly");
+          const store = tx.objectStore(storeName);
+          const req = store.get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbDelete(storeName, key) {
+        return new Promise((resolve, reject) => {
+          const tx = appState.db.transaction(storeName, "readwrite");
+          const store = tx.objectStore(storeName);
+          const req = store.delete(key);
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function now() {
+        return Date.now();
+      }
+
+      function daysToMs(days) {
+        return days * 24 * 60 * 60 * 1000;
+      }
+
+      function uuid() {
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c) {
+          const r = Math.random() * 16 | 0;
+          const v = c === "x" ? r : (r & 0x3 | 0x8);
+          return v.toString(16);
+        });
+      }
+
+      function showToast(message, type) {
+        const container = document.getElementById("toastContainer");
+        const el = document.createElement("div");
+        el.className = "toast" + (type === "error" ? " toast-danger" : "");
+        el.innerHTML = `<span>${message}</span>`;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transform = "translateY(10px) scale(0.96)";
+          setTimeout(() => el.remove(), 200);
+        }, 2800);
+      }
+
+      function collectFilters() {
+        const g = id => document.getElementById(id);
+        const num = (v, fallback) => {
+          const n = parseFloat(v);
+          return Number.isFinite(n) ? n : fallback;
+        };
+        return {
+          artist: g("filterArtist").value.trim(),
+          title: g("filterTitle").value.trim(),
+          yearMin: num(g("filterYearMin").value, 1990),
+          yearMax: num(g("filterYearMax").value, 2026),
+          genre: g("filterGenre").value,
+          label: g("filterLabel").value.trim(),
+          format: g("filterFormat").value,
+          ratingMin: num(g("filterRating").value, 0),
+          lengthMin: num(g("filterLength").value, 0),
+          energyMin: num(g("filterEnergy").value, 0) / 100,
+          tempoMin: num(g("filterTempo").value, 160),
+          danceabilityMin: num(g("filterDanceability").value, 0) / 100,
+          valenceMin: num(g("filterValence").value, 0) / 100,
+          acousticnessMin: num(g("filterAcousticness").value, 0) / 100,
+          instrumentalnessMin: num(g("filterInstrumentalness").value, 0) / 100,
+          complexityMin: num(g("filterComplexity").value, 0) / 100,
+          innovationMin: num(g("filterInnovation").value, 0) / 100,
+          vocals: g("filterVocals").value,
+          era: g("filterEra").value,
+          atmosphere: g("filterAtmosphere").value
+        };
+      }
+
+      function filtersToQueryString(filters) {
+        const parts = [];
+        for (const [k, v] of Object.entries(filters)) {
+          if (v === null || v === undefined || v === "") continue;
+          parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
+        }
+        return parts.join("&");
+      }
+
+      function applyFiltersToAlbumList(filters, items) {
+        return items.filter(alb => {
+          if (filters.artist && !alb.artist.toLowerCase().includes(filters.artist.toLowerCase())) return false;
+          if (filters.title && !alb.title.toLowerCase().includes(filters.title.toLowerCase())) return false;
+          if (alb.year && (alb.year < filters.yearMin || alb.year > filters.yearMax)) return false;
+          if (filters.genre && alb.genre !== filters.genre) return false;
+          if (filters.label && alb.label && !alb.label.toLowerCase().includes(filters.label.toLowerCase())) return false;
+          if (filters.format && alb.format !== filters.format) return false;
+          if (filters.ratingMin && (alb.rating || 0) < filters.ratingMin) return false;
+          if (filters.lengthMin && (alb.lengthMinutes || 0) < filters.lengthMin) return false;
+
+          const ai = appState.aiFeaturesCache[alb.id];
+          if (filters.energyMin > 0 && (!ai || (ai.energy || 0) < filters.energyMin)) return false;
+          if (filters.danceabilityMin > 0 && (!ai || (ai.danceability || 0) < filters.danceabilityMin)) return false;
+          if (filters.valenceMin > 0 && (!ai || (ai.valence || 0) < filters.valenceMin)) return false;
+          if (filters.acousticnessMin > 0 && (!ai || (ai.acousticness || 0) < filters.acousticnessMin)) return false;
+          if (filters.instrumentalnessMin > 0 && (!ai || (ai.instrumentalness || 0) < filters.instrumentalnessMin)) return false;
+          if (filters.tempoMin > 160 && (!ai || (ai.tempo || 0) < filters.tempoMin)) return false;
+          if (filters.complexityMin > 0 && (!ai || (ai.complexity || 0) < filters.complexityMin)) return false;
+          if (filters.innovationMin > 0 && (!ai || (ai.innovation || 0) < filters.innovationMin)) return false;
+          if (filters.vocals && ai) {
+            if (filters.vocals !== classifyVocals(ai.instrumentalness || 0)) return false;
+          }
+          if (filters.era && ai && ai.era) {
+            if (filters.era !== ai.era) return false;
+          }
+          if (filters.atmosphere && ai && ai.atmosphere) {
+            if (filters.atmosphere !== ai.atmosphere) return false;
+          }
+          return true;
+        });
+      }
+
+      function classifyVocals(instrumentalness) {
+        if (instrumentalness >= 0.8) return "none";
+        if (instrumentalness >= 0.5) return "minimal";
+        return "featured";
+      }
+
+      function mapVocalsLabel(value) {
+        if (value === "none") return "No Vocals";
+        if (value === "minimal") return "Minimal Vocals";
+        if (value === "featured") return "Featured Vocals";
+        return "";
+      }
+
+      function mapEra(year) {
+        if (!year) return "";
+        if (year <= 2010) return "classic";
+        return "modern";
+      }
+
+      function mapAtmosphere(genre) {
+        if (!genre) return "";
+        const v = genre.toLowerCase();
+        if (v.includes("liquid") || v.includes("deep")) return "liquid";
+        if (v.includes("minimal") || v.includes("atmospheric")) return "minimal";
+        if (v.includes("jungle")) return "jungle";
+        return "dark";
+      }
+
+      async function fetchSpotifyToken() {
+        if (appState.spotifyToken && now() < appState.spotifyTokenExpiry - 60000) {
+          return appState.spotifyToken;
+        }
+        const body = new URLSearchParams();
+        body.set("grant_type", "client_credentials");
+        const creds = btoa(`${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`);
+        const res = await fetch("https://accounts.spotify.com/api/token", {
+          method: "POST",
+          headers: {
+            "Authorization": `Basic ${creds}`,
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          body: body.toString()
+        });
+        if (!res.ok) {
+          throw new Error("Spotify OAuth fehlgeschlagen");
+        }
+        const data = await res.json();
+        appState.spotifyToken = data.access_token;
+        appState.spotifyTokenExpiry = now() + (data.expires_in || 3600) * 1000;
+        return appState.spotifyToken;
+      }
+
+      function buildSpotifyQuery(filters, seed) {
+        const searchTerms = [];
+        searchTerms.push("genre:\"drum and bass\"");
+        if (filters.artist) searchTerms.push(`artist:"${filters.artist}"`);
+        if (filters.title) searchTerms.push(`album:"${filters.title}"`);
+        const yMin = filters.yearMin || 1990;
+        const yMax = filters.yearMax || 2026;
+        searchTerms.push(`year:${yMin}-${yMax}`);
+        if (filters.genre) {
+          searchTerms.push(`tag:"${filters.genre}"`);
+        }
+        if (filters.energyMin > 0) searchTerms.push(`energy:${filters.energyMin.toFixed(2)}-1.0`);
+        if (filters.danceabilityMin > 0) searchTerms.push(`danceability:${filters.danceabilityMin.toFixed(2)}-1.0`);
+        if (filters.tempoMin > 160) searchTerms.push(`tempo:${filters.tempoMin}-220`);
+        const q = encodeURIComponent(searchTerms.join(" "));
+        return { q, type: "album", market: "DE", limit: 20, seed };
+      }
+
+      async function fetchSpotifyAlbums(filters) {
+        const token = await fetchSpotifyToken();
+        const seed = Math.floor(Math.random() * 999999);
+        const query = buildSpotifyQuery(filters, seed);
+        const headers = { "Authorization": `Bearer ${token}` };
+
+        async function fetchPage(url) {
+          const res = await fetch(url, { headers });
+          if (!res.ok) throw new Error("Spotify-Suche fehlgeschlagen");
+          return res.json();
+        }
+
+        const baseUrl = `https://api.spotify.com/v1/search?q=${query.q}&type=${query.type}&market=${query.market}&limit=${query.limit}`;
+
+        const classicUrl = `${baseUrl}&include_external=audio&offset=${(seed % 5) * 20}`;
+        const modernUrl = `${baseUrl}&offset=${((seed + 3) % 5) * 20}`;
+
+        let classicAlbums = [];
+        let modernAlbums = [];
+        try {
+          const [resClassic, resModern] = await Promise.all([
+            fetchPage(classicUrl),
+            fetchPage(modernUrl)
+          ]);
+          classicAlbums = (resClassic.albums && resClassic.albums.items) || [];
+          modernAlbums = (resModern.albums && resModern.albums.items) || [];
+        } catch (e) {
+          showToast("Spotify-Suche fehlgeschlagen", "error");
+        }
+
+        const allAlbums = [];
+        const byId = new Set();
+
+        const desiredClassic = 15;
+        const desiredModern = 5;
+
+        for (const a of classicAlbums) {
+          if (!byId.has(a.id)) {
+            allAlbums.push({ spotify: a, eraHint: "classic" });
+            byId.add(a.id);
+            if (allAlbums.filter(x => x.eraHint === "classic").length >= desiredClassic) break;
+          }
+        }
+        for (const a of modernAlbums) {
+          if (!byId.has(a.id)) {
+            allAlbums.push({ spotify: a, eraHint: "modern" });
+            byId.add(a.id);
+            if (allAlbums.filter(x => x.eraHint === "modern").length >= desiredModern) break;
+          }
+        }
+
+        let offset = 0;
+        while (allAlbums.length < 20 && offset < 200) {
+          offset += 20;
+          const url = `${baseUrl}&offset=${offset}`;
+          try {
+            const data = await fetchPage(url);
+            const items = (data.albums && data.albums.items) || [];
+            for (const a of items) {
+              if (!byId.has(a.id)) {
+                allAlbums.push({ spotify: a, eraHint: mapEraFromYearString(a.release_date) });
+                byId.add(a.id);
+                if (allAlbums.length >= 20) break;
+              }
+            }
+          } catch (e) {
+            break;
+          }
+        }
+
+        return allAlbums.map(({ spotify, eraHint }) => spotifyAlbumToInternal(spotify, eraHint));
+      }
+
+      function mapEraFromYearString(dateStr) {
+        if (!dateStr) return "";
+        const year = parseInt(dateStr.slice(0, 4), 10);
+        if (!Number.isFinite(year)) return "";
+        return mapEra(year);
+      }
+
+      function spotifyAlbumToInternal(sp, eraHint) {
+        const year = sp.release_date ? parseInt(sp.release_date.slice(0, 4), 10) : null;
+        const primaryArtist = (sp.artists && sp.artists[0] && sp.artists[0].name) || "Unknown";
+        return {
+          id: sp.id,
+          title: sp.name,
+          artist: primaryArtist,
+          year: year,
+          genre: "Drum & Bass",
+          label: sp.label || "",
+          format: "Album",
+          rating: null,
+          lengthMinutes: null,
+          spotifyUrl: sp.external_urls ? sp.external_urls.spotify : "",
+          discogsUrl: "",
+          tidalUrl: "",
+          youtubeUrl: "",
+          eraHint: eraHint || mapEra(year)
+        };
+      }
+
+      async function fetchAudioFeaturesForAlbums(albums) {
+        const token = await fetchSpotifyToken();
+        const headers = { "Authorization": `Bearer ${token}` };
+
+        async function fetchAlbumTracks(albumId) {
+          const res = await fetch(`https://api.spotify.com/v1/albums/${albumId}`, { headers });
+          if (!res.ok) return null;
+          return res.json();
+        }
+
+        async function fetchFeatures(trackIds) {
+          const joined = trackIds.join(",");
+          const res = await fetch(`https://api.spotify.com/v1/audio-features?ids=${joined}`, { headers });
+          if (!res.ok) return null;
+          return res.json();
+        }
+
+        const nowMs = now();
+        const ttlMs = daysToMs(AI_TTL_DAYS);
+
+        for (const album of albums) {
+          const cached = await dbGet("aiFeatures", album.id);
+          if (cached && cached.createdAt && (nowMs - cached.createdAt) < ttlMs) {
+            appState.aiFeaturesCache[album.id] = cached;
+            continue;
+          }
+
+          try {
+            const albumData = await fetchAlbumTracks(album.id);
+            if (!albumData || !albumData.tracks || !albumData.tracks.items.length) continue;
+            const trackIds = albumData.tracks.items.slice(0, 5).map(t => t.id);
+            const fData = await fetchFeatures(trackIds);
+            if (!fData || !Array.isArray(fData.audio_features)) continue;
+
+            let sumTempo = 0, sumEnergy = 0, sumDance = 0, sumVal = 0, sumAc = 0, sumInst = 0;
+            let validCount = 0;
+            for (const f of fData.audio_features) {
+              if (!f) continue;
+              validCount++;
+              sumTempo += f.tempo || 0;
+              sumEnergy += f.energy || 0;
+              sumDance += f.danceability || 0;
+              sumVal += f.valence || 0;
+              sumAc += f.acousticness || 0;
+              sumInst += f.instrumentalness || 0;
+            }
+            if (!validCount) continue;
+            const ai = {
+              albumId: album.id,
+              createdAt: nowMs,
+              tempo: sumTempo / validCount,
+              energy: sumEnergy / validCount,
+              danceability: sumDance / validCount,
+              valence: sumVal / validCount,
+              acousticness: sumAc / validCount,
+              instrumentalness: sumInst / validCount,
+              syntheticness: 1 - (sumAc / validCount),
+              vocals: classifyVocals(sumInst / validCount),
+              complexity: Math.min(1, (sumEnergy / validCount + sumDance / validCount) / 2),
+              innovation: 0.5,
+              era: album.eraHint || mapEra(album.year),
+              atmosphere: mapAtmosphere(album.genre)
+            };
+            appState.aiFeaturesCache[album.id] = ai;
+            await dbPut("aiFeatures", ai);
+          } catch (e) {
+            console.warn("Audio-Features Fehler", e);
+          }
+        }
+      }
+
+      async function fetchDiscogsDiscography(artistName) {
+        const key = artistName.toLowerCase();
+        const cached = await dbGet("artistCache", key);
+        if (cached && cached.releases) {
+          appState.artistCache[key] = cached;
+          return cached.releases;
+        }
+        const url = `https://api.discogs.com/database/search?artist=${encodeURIComponent(artistName)}&type=release&per_page=100&page=1&token=${DISCOGS_TOKEN}`;
+        try {
+          const res = await fetch(url, { headers: { "User-Agent": "DnBDiscographyBrowser/1.0" } });
+          if (!res.ok) throw new Error("Discogs-Fehler");
+          const data = await res.json();
+          const releases = (data.results || []).map(r => ({
+            title: r.title || "",
+            year: r.year || null,
+            type: r.type || "",
+            format: (r.format && r.format[0]) || "",
+            label: (r.label && r.label[0]) || "",
+            url: r.uri ? `https://www.discogs.com${r.uri}` : ""
+          }));
+          const entry = { artistKey: key, releases, createdAt: now() };
+          appState.artistCache[key] = entry;
+          await dbPut("artistCache", entry);
+          return releases;
+        } catch (e) {
+          showToast("Discogs-API Fehler", "error");
+          return [];
+        }
+      }
+
+      async function fetchYouTubeFallbackLink(album) {
+        const key = album.id;
+        const cached = await dbGet("externalLinks", key);
+        if (cached && cached.youtubeUrl) {
+          appState.externalLinksCache[key] = cached;
+          return cached.youtubeUrl;
+        }
+        const q = encodeURIComponent(`${album.artist} ${album.title} full album`);
+        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=1&q=${q}&key=${YT_API_KEY}`;
+        try {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error("YouTube-Fehler");
+          const data = await res.json();
+          const item = data.items && data.items[0];
+          const videoId = item && item.id && item.id.videoId;
+          const link = videoId ? `https://www.youtube.com/watch?v=${videoId}` : "";
+          const entry = {
+            albumId: key,
+            spotifyUrl: album.spotifyUrl || "",
+            tidalUrl: album.tidalUrl || "",
+            discogsUrl: album.discogsUrl || "",
+            youtubeUrl: link
+          };
+          appState.externalLinksCache[key] = entry;
+          await dbPut("externalLinks", entry);
+          return link;
+        } catch (e) {
+          console.warn("YT Fehler", e);
+          return "";
+        }
+      }
+
+      function loadSearchHistory() {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        if (!raw) {
+          appState.searchHistory = [];
+          return;
+        }
+        try {
+          const arr = JSON.parse(raw);
+          const nowMs = now();
+          const ttlMs = daysToMs(HISTORY_TTL_DAYS);
+          appState.searchHistory = arr.filter(entry => {
+            if (entry.pinned) return true;
+            return (nowMs - entry.timestamp) < ttlMs;
+          }).slice(-HISTORY_LIMIT);
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(appState.searchHistory));
+        } catch (e) {
+          appState.searchHistory = [];
+        }
+      }
+
+      function saveSearchHistoryEntry(filters, queryString) {
+        const entry = {
+          id: uuid(),
+          timestamp: now(),
+          pinned: false,
+          filters,
+          queryString
+        };
+        appState.searchHistory.push(entry);
+        if (appState.searchHistory.length > HISTORY_LIMIT) {
+          appState.searchHistory = appState.searchHistory.filter(x => x.pinned);
+          const others = appState.searchHistory.filter(x => !x.pinned);
+          const keep = HISTORY_LIMIT - appState.searchHistory.length;
+          appState.searchHistory = appState.searchHistory.concat(others.slice(-Math.max(keep, 0)));
+        }
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(appState.searchHistory));
+        renderHistoryPanel();
+      }
+
+      function toggleHistoryPinned(id) {
+        const entry = appState.searchHistory.find(e => e.id === id);
+        if (!entry) return;
+        entry.pinned = !entry.pinned;
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(appState.searchHistory));
+        renderHistoryPanel();
+      }
+
+      function renderHistoryPanel() {
+        const list = document.getElementById("historyList");
+        list.innerHTML = "";
+        const ordered = [...appState.searchHistory].sort((a,b) => b.timestamp - a.timestamp);
+        for (const entry of ordered) {
+          const item = document.createElement("div");
+          item.className = "history-item";
+          item.dataset.id = entry.id;
+          const date = new Date(entry.timestamp);
+          const labelParts = [];
+          if (entry.filters.artist) labelParts.push(entry.filters.artist);
+          if (entry.filters.title) labelParts.push(entry.filters.title);
+          if (entry.filters.genre) labelParts.push(entry.filters.genre);
+          const label = labelParts.join(" · ") || "DnB-Query";
+          item.innerHTML = `
+            <div class="history-item-header">
+              <span>${label}</span>
+              <span class="history-pin" data-pin="${entry.id}">${entry.pinned ? "★" : "☆"}</span>
+            </div>
+            <div class="history-item-main">
+              <span>${date.toLocaleDateString()} ${date.toLocaleTimeString()}</span>
+              <span>|</span>
+              <span>Year ${entry.filters.yearMin}-${entry.filters.yearMax}</span>
+            </div>
+            <div style="opacity:0.6; font-family:var(--font-mono);">${entry.queryString}</div>
+          `;
+          list.appendChild(item);
+        }
+      }
+
+      function renderTabs() {
+        const bar = document.getElementById("tabBar");
+        bar.innerHTML = "";
+        for (const tab of appState.tabs) {
+          const el = document.createElement("div");
+          el.className = "tab-item" + (tab.id === appState.activeTabId ? " active" : "");
+          el.dataset.id = tab.id;
+          el.innerHTML = `<span>${tab.label}</span>${tab.id === "main" ? "" : "<span class=\"close-tab\">✕</span>"}`;
+          bar.appendChild(el);
+        }
+      }
+
+      function setActiveTab(id) {
+        appState.activeTabId = id;
+        renderTabs();
+        renderActiveTabContent();
+      }
+
+      function closeTab(id) {
+        if (id === "main") return;
+        appState.tabs = appState.tabs.filter(t => t.id !== id);
+        if (appState.activeTabId === id) {
+          appState.activeTabId = "main";
+        }
+        renderTabs();
+        renderActiveTabContent();
+      }
+
+      function openDiscographyTab(artistName, year) {
+        const existing = appState.tabs.find(t => t.type === "discography" && t.payload && t.payload.artistName === artistName);
+        if (existing) {
+          existing.payload.anchorYear = year;
+          setActiveTab(existing.id);
+          loadAndRenderDiscography(existing.id);
+          return;
+        }
+        const id = `disc-${uuid()}`;
+        appState.tabs.push({
+          id,
+          type: "discography",
+          label: artistName,
+          payload: { artistName, anchorYear: year, filterMode: "all", releases: [] }
+        });
+        setActiveTab(id);
+        loadAndRenderDiscography(id);
+      }
+
+      async function loadAndRenderDiscography(tabId) {
+        const tab = appState.tabs.find(t => t.id === tabId);
+        if (!tab || tab.type !== "discography") return;
+        const artistName = tab.payload.artistName;
+        showToast(`Lade Diskographie für ${artistName}…`, "info");
+        const releases = await fetchDiscogsDiscography(artistName);
+        tab.payload.releases = releases;
+        renderActiveTabContent();
+      }
+
+      function renderActiveTabContent() {
+        const content = document.getElementById("mainContent");
+        const tab = appState.tabs.find(t => t.id === appState.activeTabId) || appState.tabs[0];
+        if (!tab || tab.type === "main") {
+          content.innerHTML = `
+            <table id="albumTable" class="album-table">
+              <thead class="album-thead"></thead>
+              <tbody class="album-tbody"></tbody>
+            </table>
+          `;
+          renderAlbumTableHeaders();
+          renderAlbumTableBody();
+        } else if (tab.type === "discography") {
+          const year = tab.payload.anchorYear;
+          const filterMode = tab.payload.filterMode || "all";
+          const releases = tab.payload.releases || [];
+          const filtered = releases.filter(r => {
+            if (!year || !r.year) return true;
+            if (filterMode === "before") return r.year < year;
+            if (filterMode === "after") return r.year > year;
+            return true;
+          });
+          const toolbarHtml = `
+            <div class="discography-toolbar">
+              <div style="font-size:0.78rem;">
+                Diskographie: <span style="color:var(--primary);">${tab.payload.artistName}</span>
+                ${year ? `(Ankerjahr: ${year})` : ""}
+              </div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                ${year ? `
+                  <button data-disc-filter="before" class="matrix-btn secondary" style="padding-inline:6px; font-size:0.68rem;">VOR ${year}</button>
+                  <button data-disc-filter="after" class="matrix-btn secondary" style="padding-inline:6px; font-size:0.68rem;">NACH ${year}</button>
+                  <button data-disc-filter="all" class="matrix-btn secondary" style="padding-inline:6px; font-size:0.68rem;">ALLE</button>
+                ` : ""}
+              </div>
+            </div>
+          `;
+          const rowsHtml = filtered.map(r => `
+            <div class="discography-row">
+              <div>${r.title || ""}</div>
+              <div>${r.label || ""}</div>
+              <div>${r.year || ""}</div>
+              <div>${r.type || ""}</div>
+              <div>${r.format || ""}</div>
+            </div>
+          `).join("");
+          content.innerHTML = `
+            ${toolbarHtml}
+            <div class="discography-list">
+              <div class="discography-row header">
+                <div>Titel</div>
+                <div>Label</div>
+                <div>Jahr</div>
+                <div>Typ</div>
+                <div>Format</div>
+              </div>
+              ${rowsHtml || '<div style="padding:6px; font-size:0.8rem;">Keine Discogs-Releases gefunden.</div>'}
+            </div>
+          `;
+        }
+      }
+
+      function renderAlbumTableHeaders() {
+        const thead = document.querySelector("#albumTable thead.album-thead");
+        if (!thead) return;
+        thead.innerHTML = "";
+        const tr = document.createElement("tr");
+        for (const col of baseColumns) {
+          if (col.ai && !appState.visibleColumns[col.id]) continue;
+          const th = document.createElement("th");
+          th.dataset.col = col.id;
+          th.textContent = col.label;
+          if (col.id !== "actions") {
+            const span = document.createElement("span");
+            span.className = "sort-indicator";
+            if (appState.sortField === col.id) {
+              span.textContent = appState.sortDir === "asc" ? "▲" : "▼";
+            } else {
+              span.textContent = "";
+            }
+            th.appendChild(span);
+          }
+          tr.appendChild(th);
+        }
+        thead.appendChild(tr);
+      }
+
+      function renderAlbumTableBody() {
+        const tbody = document.querySelector("#albumTable tbody.album-tbody");
+        if (!tbody) return;
+        tbody.innerHTML = "";
+        const filters = collectFilters();
+        const filtered = applyFiltersToAlbumList(filters, appState.albums);
+        const sorted = [...filtered].sort((a, b) => {
+          const field = appState.sortField;
+          let av, bv;
+          if (field === "title" || field === "artist" || field === "genre" || field === "label" || field === "format") {
+            av = (a[field] || "").toString().toLowerCase();
+            bv = (b[field] || "").toString().toLowerCase();
+          } else if (field === "length") {
+            av = a.lengthMinutes || 0;
+            bv = b.lengthMinutes || 0;
+          } else if (field === "rating") {
+            av = a.rating || 0;
+            bv = b.rating || 0;
+          } else if (field === "year") {
+            av = a.year || 0;
+            bv = b.year || 0;
+          } else {
+            const aiA = appState.aiFeaturesCache[a.id] || {};
+            const aiB = appState.aiFeaturesCache[b.id] || {};
+            av = aiA[field] || 0;
+            bv = aiB[field] || 0;
+          }
+          if (av < bv) return appState.sortDir === "asc" ? -1 : 1;
+          if (av > bv) return appState.sortDir === "asc" ? 1 : -1;
+          return 0;
+        });
+        for (const alb of sorted) {
+          const tr = document.createElement("tr");
+          const ai = appState.aiFeaturesCache[alb.id] || {};
+          for (const col of baseColumns) {
+            if (col.ai && !appState.visibleColumns[col.id]) continue;
+            const td = document.createElement("td");
+            if (col.id === "title") {
+              td.className = "cell-title";
+              td.textContent = alb.title || "";
+            } else if (col.id === "artist") {
+              td.className = "cell-artist";
+              td.textContent = alb.artist || "";
+            } else if (col.id === "year") {
+              td.textContent = alb.year || "";
+            } else if (col.id === "genre") {
+              td.textContent = alb.genre || "";
+            } else if (col.id === "label") {
+              td.textContent = alb.label || "";
+            } else if (col.id === "format") {
+              td.textContent = alb.format || "";
+            } else if (col.id === "rating") {
+              td.className = "cell-rating";
+              td.textContent = alb.rating != null ? alb.rating.toFixed(1) : "-";
+            } else if (col.id === "length") {
+              td.textContent = alb.lengthMinutes != null ? `${alb.lengthMinutes} min` : "-";
+            } else if (col.id === "vocals") {
+              td.textContent = mapVocalsLabel(ai.vocals);
+            } else if (col.id === "energy" || col.id === "danceability" || col.id === "valence" || col.id === "acousticness" || col.id === "instrumentalness" || col.id === "syntheticness" || col.id === "complexity" || col.id === "innovation") {
+              const v = ai[col.id];
+              td.textContent = v != null ? Math.round(v * 100).toString() : "-";
+            } else if (col.id === "tempo") {
+              td.textContent = ai.tempo != null ? Math.round(ai.tempo).toString() : "-";
+            } else if (col.id === "atmosphere") {
+              td.textContent = ai.atmosphere || "";
+            } else if (col.id === "era") {
+              td.textContent = ai.era || mapEra(alb.year) || "";
+            } else if (col.id === "actions") {
+              td.className = "cell-actions";
+              td.innerHTML = `
+                <button class="favorite-btn" data-id="${alb.id}" title="Spotify &amp; Tidal Favorit">
+                  <span>♥</span>
+                  <span style="font-size:0.65rem;">Speichern</span>
+                </button>
+                <button class="action-menu-btn" data-id="${alb.id}">…</button>
+              `;
+            }
+            tr.appendChild(td);
+          }
+          tr.dataset.id = alb.id;
+          tbody.appendChild(tr);
+        }
+      }
+
+      function renderAiColumnToggles() {
+        const container = document.getElementById("aiColumnToggles");
+        container.innerHTML = "";
+        const aiCols = baseColumns.filter(c => c.ai);
+        for (const col of aiCols) {
+          if (appState.visibleColumns[col.id] === undefined) {
+            appState.visibleColumns[col.id] = false;
+          }
+          const label = document.createElement("label");
+          label.className = "ai-column-toggle-item";
+          label.innerHTML = `
+            <input type="checkbox" data-col="${col.id}" ${appState.visibleColumns[col.id] ? "checked" : ""} />
+            <span>${col.label}</span>
+          `;
+          container.appendChild(label);
+        }
+      }
+
+      function exportCsv() {
+        const filters = collectFilters();
+        const filtered = applyFiltersToAlbumList(filters, appState.albums);
+        const cols = baseColumns.filter(c => !c.ai || appState.visibleColumns[c.id]);
+        const headers = cols.map(c => c.label);
+        const lines = [headers.join(";")];
+        for (const alb of filtered) {
+          const ai = appState.aiFeaturesCache[alb.id] || {};
+          const row = [];
+          for (const col of cols) {
+            let v = "";
+            if (col.id === "title") v = alb.title || "";
+            else if (col.id === "artist") v = alb.artist || "";
+            else if (col.id === "year") v = alb.year || "";
+            else if (col.id === "genre") v = alb.genre || "";
+            else if (col.id === "label") v = alb.label || "";
+            else if (col.id === "format") v = alb.format || "";
+            else if (col.id === "rating") v = alb.rating != null ? alb.rating.toFixed(1) : "";
+            else if (col.id === "length") v = alb.lengthMinutes != null ? alb.lengthMinutes : "";
+            else if (col.id === "vocals") v = mapVocalsLabel(ai.vocals);
+            else if (col.id === "tempo") v = ai.tempo != null ? Math.round(ai.tempo) : "";
+            else if (col.id === "atmosphere") v = ai.atmosphere || "";
+            else if (col.id === "era") v = ai.era || mapEra(alb.year) || "";
+            else if (col.id === "energy" || col.id === "danceability" || col.id === "valence" || col.id === "acousticness" || col.id === "instrumentalness" || col.id === "syntheticness" || col.id === "complexity" || col.id === "innovation") {
+              const val = ai[col.id];
+              v = val != null ? Math.round(val * 100) : "";
+            }
+            if (typeof v === "string" && v.includes(";")) {
+              v = '"' + v.replace(/"/g, '""') + '"';
+            }
+            row.push(v);
+          }
+          lines.push(row.join(";"));
+        }
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "dnb_discography_browser.csv";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("CSV exportiert", "info");
+      }
+
+      function openSpotifyModal(albums) {
+        const root = document.getElementById("spotifyModalRoot");
+        root.innerHTML = "";
+        const backdrop = document.createElement("div");
+        backdrop.className = "modal-backdrop";
+        const modal = document.createElement("div");
+        modal.className = "modal";
+        modal.innerHTML = `
+          <div class="modal-header">
+            <h2>Spotify-Ergebnisse</h2>
+            <button class="matrix-btn secondary" data-close="1" style="padding-inline:6px; font-size:0.68rem;">✕</button>
+          </div>
+          <div class="modal-body">
+            <div class="spotify-result-list"></div>
+          </div>
+          <div class="modal-footer">
+            <button class="matrix-btn secondary" data-close="1">
+              <span class="dot"></span>
+              <span>Abbrechen</span>
+            </button>
+            <div style="display:flex; gap:6px;">
+              <button class="matrix-btn secondary" data-select="all">
+                <span class="dot"></span>
+                <span>Alle übernehmen</span>
+              </button>
+            </div>
+          </div>
+        `;
+        backdrop.appendChild(modal);
+        root.appendChild(backdrop);
+        root.classList.remove("hidden");
+
+        const listEl = modal.querySelector(".spotify-result-list");
+        for (const alb of albums) {
+          const ai = appState.aiFeaturesCache[alb.id] || {};
+          const item = document.createElement("div");
+          item.className = "spotify-result-item";
+          item.dataset.id = alb.id;
+          const eraBadgeClass = ai.era === "classic" || alb.eraHint === "classic" ? "high" : "low";
+          item.innerHTML = `
+            <div class="spotify-result-main">
+              <div class="spotify-result-title">${alb.title}</div>
+              <div class="spotify-result-sub">${alb.artist} · ${alb.year || "?"}</div>
+              <div class="spotify-result-meta">${alb.label || ""}</div>
+            </div>
+            <div class="spotify-result-actions">
+              <span class="badge ${eraBadgeClass}">${(ai.era || alb.eraHint || "").toUpperCase() || "DN B"}</span>
+              <button class="matrix-btn secondary" data-select="one" style="padding-inline:6px; font-size:0.68rem;">
+                <span>Übernehmen</span>
+              </button>
+            </div>
+          `;
+          listEl.appendChild(item);
+        }
+
+        function closeModal() {
+          root.classList.add("hidden");
+          root.innerHTML = "";
+        }
+
+        backdrop.addEventListener("click", (e) => {
+          if (e.target === backdrop || e.target.dataset.close === "1") {
+            closeModal();
+          }
+        });
+
+        listEl.addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-select='one']");
+          if (!btn) return;
+          const item = e.target.closest(".spotify-result-item");
+          const id = item.dataset.id;
+          const found = albums.find(a => a.id === id);
+          if (found && !appState.albums.some(a => a.id === found.id)) {
+            appState.albums.push(found);
+          }
+          persistAlbumsToDb();
+          renderAlbumTableBody();
+          showToast("Album übernommen", "info");
+        });
+
+        modal.querySelector("button[data-select='all']").addEventListener("click", () => {
+          for (const alb of albums) {
+            if (!appState.albums.some(a => a.id === alb.id)) {
+              appState.albums.push(alb);
+            }
+          }
+          persistAlbumsToDb();
+          renderAlbumTableBody();
+          showToast("Alle Alben übernommen", "info");
+          closeModal();
+        });
+      }
+
+      async function persistAlbumsToDb() {
+        if (!appState.db) return;
+        await dbBulkPut("albums", appState.albums);
+      }
+
+      function attachGlobalEvents() {
+        document.getElementById("filterCore").addEventListener("click", e => {
+          const sec = e.currentTarget;
+          if (e.target.closest(".filter-section-header")) {
+            sec.classList.toggle("collapsed");
+          }
+        });
+        document.getElementById("filterAi").addEventListener("click", e => {
+          const sec = e.currentTarget;
+          if (e.target.closest(".filter-section-header")) {
+            sec.classList.toggle("collapsed");
+          }
+        });
+
+        const sliderConfigs = [
+          ["filterRating", "filterRatingVal", v => `${v}+`],
+          ["filterLength", "filterLengthVal", v => `${v}+`],
+          ["filterEnergy", "filterEnergyVal", v => `${v}+`],
+          ["filterTempo", "filterTempoVal", v => `${v}+`],
+          ["filterDanceability", "filterDanceabilityVal", v => `${v}+`],
+          ["filterValence", "filterValenceVal", v => `${v}+`],
+          ["filterAcousticness", "filterAcousticnessVal", v => `${v}+`],
+          ["filterInstrumentalness", "filterInstrumentalnessVal", v => `${v}+`],
+          ["filterComplexity", "filterComplexityVal", v => `${v}+`],
+          ["filterInnovation", "filterInnovationVal", v => `${v}+`]
+        ];
+        for (const [id, valId, fmt] of sliderConfigs) {
+          const input = document.getElementById(id);
+          const span = document.getElementById(valId);
+          if (!input || !span) continue;
+          const update = () => {
+            span.textContent = fmt(input.value);
+          };
+          input.addEventListener("input", () => {
+            update();
+            renderAlbumTableBody();
+          });
+          update();
+        }
+
+        document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+          document.getElementById("filterArtist").value = "";
+          document.getElementById("filterTitle").value = "";
+          document.getElementById("filterYearMin").value = 1990;
+          document.getElementById("filterYearMax").value = 2026;
+          document.getElementById("filterGenre").value = "";
+          document.getElementById("filterLabel").value = "";
+          document.getElementById("filterFormat").value = "";
+          document.getElementById("filterRating").value = 0;
+          document.getElementById("filterLength").value = 0;
+          document.getElementById("filterEnergy").value = 0;
+          document.getElementById("filterTempo").value = 160;
+          document.getElementById("filterDanceability").value = 0;
+          document.getElementById("filterValence").value = 0;
+          document.getElementById("filterAcousticness").value = 0;
+          document.getElementById("filterInstrumentalness").value = 0;
+          document.getElementById("filterComplexity").value = 0;
+          document.getElementById("filterInnovation").value = 0;
+          const event = new Event("input");
+          for (const [id] of sliderConfigs) {
+            document.getElementById(id).dispatchEvent(event);
+          }
+          document.getElementById("filterVocals").value = "";
+          document.getElementById("filterEra").value = "";
+          document.getElementById("filterAtmosphere").value = "";
+          renderAlbumTableBody();
+          showToast("Filter zurückgesetzt", "info");
+        });
+
+        document.getElementById("aiColumnToggles").addEventListener("change", e => {
+          const cb = e.target.closest("input[type='checkbox']");
+          if (!cb) return;
+          const col = cb.dataset.col;
+          appState.visibleColumns[col] = cb.checked;
+          renderAlbumTableHeaders();
+          renderAlbumTableBody();
+        });
+
+        document.getElementById("exportCsvBtn").addEventListener("click", exportCsv);
+
+        document.getElementById("spotifySearchBtn").addEventListener("click", async () => {
+          const filters = collectFilters();
+          const queryString = filtersToQueryString(filters);
+          saveSearchHistoryEntry(filters, queryString);
+          showToast("Spotify-Suche gestartet", "info");
+          try {
+            const albums = await fetchSpotifyAlbums(filters);
+            await fetchAudioFeaturesForAlbums(albums);
+            openSpotifyModal(albums);
+          } catch (e) {
+            showToast("Spotify-Suche fehlgeschlagen", "error");
+          }
+        });
+
+        document.getElementById("historyToggleBtn").addEventListener("click", () => {
+          const panel = document.getElementById("historyPanel");
+          panel.classList.toggle("open");
+        });
+        document.getElementById("historyCloseBtn").addEventListener("click", () => {
+          document.getElementById("historyPanel").classList.remove("open");
+        });
+
+        document.getElementById("historyList").addEventListener("click", e => {
+          const pinBtn = e.target.closest(".history-pin");
+          if (pinBtn) {
+            const id = pinBtn.dataset.pin;
+            toggleHistoryPinned(id);
+            e.stopPropagation();
+            return;
+          }
+          const item = e.target.closest(".history-item");
+          if (!item) return;
+          const id = item.dataset.id;
+          const entry = appState.searchHistory.find(x => x.id === id);
+          if (!entry) return;
+          restoreFiltersFromHistory(entry.filters);
+          document.getElementById("spotifySearchBtn").click();
+        });
+
+        document.getElementById("tabBar").addEventListener("click", e => {
+          const close = e.target.closest(".close-tab");
+          if (close) {
+            const id = close.parentElement.dataset.id;
+            closeTab(id);
+            return;
+          }
+          const item = e.target.closest(".tab-item");
+          if (!item) return;
+          const id = item.dataset.id;
+          setActiveTab(id);
+        });
+
+        document.getElementById("mainContent").addEventListener("click", async e => {
+          const sortTh = e.target.closest("th");
+          if (sortTh && sortTh.dataset.col && sortTh.dataset.col !== "actions") {
+            const col = sortTh.dataset.col;
+            if (appState.sortField === col) {
+              appState.sortDir = appState.sortDir === "asc" ? "desc" : "asc";
+            } else {
+              appState.sortField = col;
+              appState.sortDir = "asc";
+            }
+            renderAlbumTableHeaders();
+            renderAlbumTableBody();
+            return;
+          }
+          const favBtn = e.target.closest(".favorite-btn");
+          if (favBtn) {
+            const id = favBtn.dataset.id;
+            const album = appState.albums.find(a => a.id === id);
+            if (album) {
+              openFavoriteLinks(album);
+            }
+            return;
+          }
+          const actionBtn = e.target.closest(".action-menu-btn");
+          if (actionBtn) {
+            const id = actionBtn.dataset.id;
+            const rect = actionBtn.getBoundingClientRect();
+            openActionMenu(id, rect.right, rect.bottom);
+            return;
+          }
+          const discFilterBtn = e.target.closest("button[data-disc-filter]");
+          if (discFilterBtn) {
+            const mode = discFilterBtn.dataset.discFilter;
+            const tab = appState.tabs.find(t => t.id === appState.activeTabId);
+            if (tab && tab.type === "discography") {
+              tab.payload.filterMode = mode;
+              renderActiveTabContent();
+            }
+          }
+        });
+
+        document.body.addEventListener("click", e => {
+          if (appState.actionMenu && !e.target.closest(".action-menu") && !e.target.closest(".action-menu-btn")) {
+            appState.actionMenu.remove();
+            appState.actionMenu = null;
+          }
+        });
+
+        document.getElementById("viewToggleBtn").addEventListener("click", () => {
+          if (appState.viewMode === "auto") {
+            appState.viewMode = "desktop";
+          } else if (appState.viewMode === "desktop") {
+            appState.viewMode = "mobile";
+          } else {
+            appState.viewMode = "auto";
+          }
+          applyViewMode();
+        });
+
+        window.addEventListener("resize", applyViewMode);
+      }
+
+      function applyViewMode() {
+        const btn = document.getElementById("viewToggleBtn");
+        const wrapper = document.getElementById("mainContent");
+        let mode = appState.viewMode;
+        if (mode === "auto") {
+          mode = window.innerWidth <= 900 ? "mobile" : "desktop";
+        }
+        if (mode === "mobile") {
+          wrapper.classList.add("mobile-mode");
+        } else {
+          wrapper.classList.remove("mobile-mode");
+        }
+        btn.querySelector("span:nth-child(2)").textContent = `View: ${appState.viewMode.charAt(0).toUpperCase() + appState.viewMode.slice(1)}`;
+      }
+
+      function restoreFiltersFromHistory(filters) {
+        const g = id => document.getElementById(id);
+        g("filterArtist").value = filters.artist || "";
+        g("filterTitle").value = filters.title || "";
+        g("filterYearMin").value = filters.yearMin || 1990;
+        g("filterYearMax").value = filters.yearMax || 2026;
+        g("filterGenre").value = filters.genre || "";
+        g("filterLabel").value = filters.label || "";
+        g("filterFormat").value = filters.format || "";
+        g("filterRating").value = filters.ratingMin != null ? filters.ratingMin : 0;
+        g("filterLength").value = filters.lengthMin != null ? filters.lengthMin : 0;
+        g("filterEnergy").value = filters.energyMin != null ? Math.round(filters.energyMin * 100) : 0;
+        g("filterTempo").value = filters.tempoMin != null ? filters.tempoMin : 160;
+        g("filterDanceability").value = filters.danceabilityMin != null ? Math.round(filters.danceabilityMin * 100) : 0;
+        g("filterValence").value = filters.valenceMin != null ? Math.round(filters.valenceMin * 100) : 0;
+        g("filterAcousticness").value = filters.acousticnessMin != null ? Math.round(filters.acousticnessMin * 100) : 0;
+        g("filterInstrumentalness").value = filters.instrumentalnessMin != null ? Math.round(filters.instrumentalnessMin * 100) : 0;
+        g("filterComplexity").value = filters.complexityMin != null ? Math.round(filters.complexityMin * 100) : 0;
+        g("filterInnovation").value = filters.innovationMin != null ? Math.round(filters.innovationMin * 100) : 0;
+        g("filterVocals").value = filters.vocals || "";
+        g("filterEra").value = filters.era || "";
+        g("filterAtmosphere").value = filters.atmosphere || "";
+        const trigger = new Event("input");
+        [
+          "filterRating","filterLength","filterEnergy","filterTempo","filterDanceability","filterValence","filterAcousticness","filterInstrumentalness","filterComplexity","filterInnovation"
+        ].forEach(id => g(id).dispatchEvent(trigger));
+        renderAlbumTableBody();
+      }
+
+      function openFavoriteLinks(album) {
+        if (album.spotifyUrl) {
+          window.open(`${album.spotifyUrl}`, "_blank", "noopener,noreferrer");
+        }
+        if (album.tidalUrl) {
+          window.open(album.tidalUrl, "_blank", "noopener,noreferrer");
+        }
+        showToast("Favorit-Links geöffnet (Spotify/Tidal)", "info");
+      }
+
+      function openDetailsModal(album) {
+        const root = document.getElementById("detailsModalRoot");
+        root.innerHTML = "";
+        const backdrop = document.createElement("div");
+        backdrop.className = "modal-backdrop";
+        const modal = document.createElement("div");
+        modal.className = "modal";
+        const ai = appState.aiFeaturesCache[album.id] || {};
+        const featureRow = (label, val) => `<tr><td>${label}</td><td>${val}</td></tr>`;
+        const num = (v, suf) => v != null ? (typeof v === "number" ? v.toFixed(2) : v) + (suf || "") : "-";
+        modal.innerHTML = `
+          <div class="modal-header">
+            <h2>Details</h2>
+            <button class="matrix-btn secondary" data-close="1" style="padding-inline:6px; font-size:0.68rem;">✕</button>
+          </div>
+          <div class="modal-body" style="font-size:0.78rem;">
+            <div style="margin-bottom:8px;">
+              <div style="font-size:0.9rem; color:var(--primary);">${album.title}</div>
+              <div>${album.artist} · ${album.year || "?"}</div>
+              <div>${album.label || ""}</div>
+            </div>
+            <table style="width:100%; border-collapse:collapse;">
+              <tbody>
+                ${featureRow("Rating", album.rating != null ? album.rating.toFixed(1) : "-")}
+                ${featureRow("Länge", album.lengthMinutes != null ? album.lengthMinutes + " min" : "-")}
+                ${featureRow("Energy", num(ai.energy, ""))}
+                ${featureRow("Tanzbarkeit", num(ai.danceability, ""))}
+                ${featureRow("Tempo", ai.tempo != null ? Math.round(ai.tempo) + " BPM" : "-")}
+                ${featureRow("Valenz", num(ai.valence, ""))}
+                ${featureRow("Akustikkeit", num(ai.acousticness, ""))}
+                ${featureRow("Instrumentalität", num(ai.instrumentalness, ""))}
+                ${featureRow("Syntheticness", num(ai.syntheticness, ""))}
+                ${featureRow("Vocals", mapVocalsLabel(ai.vocals))}
+                ${featureRow("Komplexität", num(ai.complexity, ""))}
+                ${featureRow("Innovation", num(ai.innovation, ""))}
+                ${featureRow("Atmosphäre", ai.atmosphere || "")}
+                ${featureRow("Ära", ai.era || mapEra(album.year) || "")}
+              </tbody>
+            </table>
+          </div>
+          <div class="modal-footer">
+            <button class="matrix-btn secondary" data-close="1">
+              <span class="dot"></span>
+              <span>Schließen</span>
+            </button>
+          </div>
+        `;
+        backdrop.appendChild(modal);
+        root.appendChild(backdrop);
+        root.classList.remove("hidden");
+        backdrop.addEventListener("click", e => {
+          if (e.target === backdrop || e.target.dataset.close === "1") {
+            root.classList.add("hidden");
+            root.innerHTML = "";
+          }
+        });
+      }
+
+      function openActionMenu(albumId, x, y) {
+        if (appState.actionMenu) {
+          appState.actionMenu.remove();
+          appState.actionMenu = null;
+        }
+        const album = appState.albums.find(a => a.id === albumId);
+        if (!album) return;
+        const menu = document.createElement("div");
+        menu.className = "action-menu";
+        menu.style.left = `${Math.min(x - 220, window.innerWidth - 240)}px`;
+        menu.style.top = `${y}px`;
+        menu.innerHTML = `
+          <div class="action-menu-item" data-action="details">Details anzeigen</div>
+          <div class="action-menu-item" data-action="discography">Diskographie laden</div>
+          <div class="action-menu-submenu">
+            <div class="action-menu-item">External Links ▸</div>
+            <div class="action-menu-submenu-items">
+              <div class="action-menu-subitem" data-action="ext-spotify">Spotify</div>
+              <div class="action-menu-subitem" data-action="ext-tidal">Tidal</div>
+              <div class="action-menu-subitem" data-action="ext-discogs">Discogs</div>
+              <div class="action-menu-subitem" data-action="ext-youtube">YouTube</div>
+            </div>
+          </div>
+          <div class="action-menu-divider"></div>
+          <div class="action-menu-item" data-action="reload-ai">AI-Features neu laden</div>
+        `;
+        document.body.appendChild(menu);
+        appState.actionMenu = menu;
+
+        menu.addEventListener("click", async e => {
+          const item = e.target.closest(".action-menu-item, .action-menu-subitem");
+          if (!item) return;
+          const action = item.dataset.action;
+          if (!action) return;
+          if (action === "details") {
+            openDetailsModal(album);
+          } else if (action === "discography") {
+            openDiscographyTab(album.artist, album.year);
+          } else if (action === "ext-spotify") {
+            if (album.spotifyUrl) window.open(album.spotifyUrl, "_blank", "noopener,noreferrer");
+          } else if (action === "ext-tidal") {
+            if (!album.tidalUrl) {
+              album.tidalUrl = `https://tidal.com/browse/search?q=${encodeURIComponent(album.artist + " " + album.title)}`;
+            }
+            window.open(album.tidalUrl, "_blank", "noopener,noreferrer");
+          } else if (action === "ext-discogs") {
+            if (!album.discogsUrl) {
+              album.discogsUrl = `https://www.discogs.com/search/?q=${encodeURIComponent(album.artist + " " + album.title)}&type=all`;
+            }
+            window.open(album.discogsUrl, "_blank", "noopener,noreferrer");
+          } else if (action === "ext-youtube") {
+            const url = await fetchYouTubeFallbackLink(album);
+            if (url) window.open(url, "_blank", "noopener,noreferrer");
+          } else if (action === "reload-ai") {
+            dbDelete("aiFeatures", album.id).catch(() => {});
+            delete appState.aiFeaturesCache[album.id];
+            fetchAudioFeaturesForAlbums([album]).then(() => {
+              renderAlbumTableBody();
+              showToast("AI-Features aktualisiert", "info");
+            });
+          }
+          if (!action.startsWith("ext-")) {
+            menu.remove();
+            appState.actionMenu = null;
+          }
+        });
+      }
+
+      async function initApp() {
+        try {
+          appState.db = await openIndexedDB();
+          const cachedAlbums = await dbGetAll("albums");
+          const cachedAi = await dbGetAll("aiFeatures");
+          const nowMs = now();
+          const ttlMs = daysToMs(AI_TTL_DAYS);
+          appState.albums = cachedAlbums || [];
+          for (const ai of cachedAi) {
+            if (!ai.createdAt || (nowMs - ai.createdAt) < ttlMs) {
+              appState.aiFeaturesCache[ai.albumId] = ai;
+            } else {
+              dbDelete("aiFeatures", ai.albumId).catch(() => {});
+            }
+          }
+        } catch (e) {
+          console.warn("IndexedDB nicht verfügbar", e);
+          appState.db = null;
+        }
+
+        if (!appState.albums.length) {
+          appState.albums = sampleAlbums.map(a => ({ ...a }));
+          document.getElementById("sampleHint").classList.remove("hidden");
+        } else {
+          document.getElementById("sampleHint").classList.add("hidden");
+        }
+
+        loadSearchHistory();
+        renderHistoryPanel();
+        renderTabs();
+        renderAiColumnToggles();
+        renderActiveTabContent();
+        attachGlobalEvents();
+        applyViewMode();
+        showToast("D&B Browser initialisiert", "info");
+      }
+
+      window.addEventListener("load", initApp);
+    })();
+  </script>
+</body>
+</html>
